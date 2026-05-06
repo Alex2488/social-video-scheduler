@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Social Video Scheduler</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.3.0/dist/tabler-icons.min.css">
+    <link href="https://unpkg.com/aos@2.3.4/dist/aos.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+    <style>
+        :root { --tiktok: #00f2ea; --youtube: #ff0000; --instagram: #e1306c; }
+        body { font-family: system-ui, -apple-system, sans-serif; min-height: 100vh; padding-bottom: 80px; background: #1a1a2e; }
+        .platform-tiktok { color: var(--tiktok); }
+        .platform-youtube { color: var(--youtube); }
+        .platform-instagram { color: var(--instagram); }
+        .bg-tiktok { background: var(--tiktok); }
+        .bg-youtube { background: var(--youtube); }
+        .bg-instagram { background: var(--instagram); }
+        .upload-zone { border: 2px dashed #444; border-radius: 1rem; transition: all 0.3s; }
+        .upload-zone:hover { border-color: #6c5ce7; background: rgba(108,92,231,0.05); }
+        .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 50; }
+        .nav-item.active { color: #6c5ce7; }
+        .nav-item.active .nav-dot { display: block; }
+        .nav-dot { display: none; width: 4px; height: 4px; border-radius: 50%; background: #6c5ce7; margin: 2px auto 0; }
+        .stat-card { background: linear-gradient(135deg, #16213e 0%, #0f3460 100%); }
+        .calendar-day { min-height: 80px; }
+        .calendar-day.today { border: 2px solid #6c5ce7; }
+        .status-scheduled { color: #f1c40f; }
+        .status-published { color: #2ecc71; }
+        .status-processing { color: #3498db; }
+        .status-failed { color: #e74c3c; }
+        .gradient-text { background: linear-gradient(135deg, #6c5ce7, #a29bfe); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .thumb-placeholder { width: 48px; height: 48px; border-radius: 8px; background: linear-gradient(135deg, #2d2d44, #3d3d5c); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    </style>
+</head>
+<body class="bg-base-300">
+
+<!-- Header -->
+<div class="navbar bg-base-100/80 backdrop-blur-lg sticky top-0 z-40 border-b border-base-200">
+    <div class="flex-1">
+        <span class="text-xl font-bold gradient-text px-2">
+            <i class="ti ti-video text-lg"></i> VideoScheduler
+        </span>
+    </div>
+    <div class="flex-none">
+        <div class="badge badge-primary badge-outline gap-1">
+            <i class="ti ti-circle-filled text-xs text-success"></i> Demo
+        </div>
+    </div>
+</div>
+
+<div class="container mx-auto px-4 py-4 max-w-lg">
+
+{% if page == "dashboard" %}
+<!-- ==================== DASHBOARD ==================== -->
+
+<!-- Stats Cards -->
+<div class="grid grid-cols-2 gap-3 mb-6" data-aos="fade-up">
+    <div class="stat-card rounded-xl p-4">
+        <div class="flex items-center gap-2 text-xs text-gray-400 mb-1">
+            <i class="ti ti-clock"></i> Scheduled
+        </div>
+        <div class="text-2xl font-bold">{{ stats.scheduled }}</div>
+    </div>
+    <div class="stat-card rounded-xl p-4">
+        <div class="flex items-center gap-2 text-xs text-gray-400 mb-1">
+            <i class="ti ti-check"></i> Published
+        </div>
+        <div class="text-2xl font-bold text-success">{{ stats.published_today }}</div>
+    </div>
+    <div class="stat-card rounded-xl p-4">
+        <div class="flex items-center gap-2 text-xs text-gray-400 mb-1">
+            <i class="ti ti-plug-connected"></i> Platforms
+        </div>
+        <div class="text-2xl font-bold text-info">{{ stats.platforms_connected }}</div>
+    </div>
+    <div class="stat-card rounded-xl p-4">
+        <div class="flex items-center gap-2 text-xs text-gray-400 mb-1">
+            <i class="ti ti-list"></i> In Queue
+        </div>
+        <div class="text-2xl font-bold text-warning">{{ stats.queue_size }}</div>
+    </div>
+</div>
+
+<!-- Upload Area -->
+<div class="mb-6" data-aos="fade-up" data-aos-delay="100">
+    <h2 class="text-lg font-semibold mb-3"><i class="ti ti-upload"></i> Upload Video</h2>
+    <div class="upload-zone p-8 text-center cursor-pointer" onclick="this.classList.toggle('border-primary')">
+        <i class="ti ti-cloud-upload text-4xl text-gray-500 mb-2"></i>
+        <p class="text-gray-400 text-sm">Drag video here or click to browse</p>
+        <p class="text-gray-500 text-xs mt-1">MP4, MOV up to 500MB</p>
+    </div>
+</div>
+
+<!-- Platform Selector -->
+<div class="mb-4" data-aos="fade-up" data-aos-delay="150">
+    <h3 class="text-sm font-semibold mb-2 text-gray-400">Platforms</h3>
+    <div class="flex gap-3">
+        <label class="flex items-center gap-2 bg-base-100 rounded-xl px-4 py-3 cursor-pointer flex-1">
+            <input type="checkbox" class="checkbox checkbox-sm checkbox-info" checked>
+            <i class="ti ti-brand-tiktok platform-tiktok text-lg"></i>
+            <span class="text-sm">TikTok</span>
+        </label>
+        <label class="flex items-center gap-2 bg-base-100 rounded-xl px-4 py-3 cursor-pointer flex-1">
+            <input type="checkbox" class="checkbox checkbox-sm checkbox-error" checked>
+            <i class="ti ti-brand-youtube platform-youtube text-lg"></i>
+            <span class="text-sm">YouTube</span>
+        </label>
+        <label class="flex items-center gap-2 bg-base-100 rounded-xl px-4 py-3 cursor-pointer flex-1">
+            <input type="checkbox" class="checkbox checkbox-sm checkbox-secondary" checked>
+            <i class="ti ti-brand-instagram platform-instagram text-lg"></i>
+            <span class="text-sm">Reels</span>
+        </label>
+    </div>
+</div>
+
+<!-- Caption -->
+<div class="mb-4" data-aos="fade-up" data-aos-delay="200">
+    <textarea class="textarea textarea-bordered w-full h-24 bg-base-100" placeholder="Caption, hashtags... #trending #viral"></textarea>
+</div>
+
+<!-- Date & Time -->
+<div class="flex gap-3 mb-4" data-aos="fade-up" data-aos-delay="250">
+    <input type="date" class="input input-bordered bg-base-100 flex-1" value="2026-05-05">
+    <input type="time" class="input input-bordered bg-base-100 w-32" value="14:00">
+</div>
+
+<!-- Schedule Button -->
+<button class="btn btn-primary w-full mb-8" data-aos="fade-up" data-aos-delay="300" onclick="document.getElementById('toast-ok').classList.remove('hidden'); setTimeout(()=>document.getElementById('toast-ok').classList.add('hidden'),3000)">
+    <i class="ti ti-calendar-plus"></i> Schedule Post
+</button>
+
+<!-- Toast -->
+<div id="toast-ok" class="toast toast-top toast-center z-50 hidden">
+    <div class="alert alert-success"><span>Post scheduled!</span></div>
+</div>
+
+<!-- Queue -->
+<div data-aos="fade-up" data-aos-delay="350">
+    <h2 class="text-lg font-semibold mb-3"><i class="ti ti-list-check"></i> Post Queue</h2>
+    <div class="space-y-3">
+        {% for post in posts %}
+        <div class="bg-base-100 rounded-xl p-3 flex items-center gap-3">
+            <div class="thumb-placeholder">
+                <i class="ti ti-video text-gray-500"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium truncate">{{ post.caption[:45] }}{% if post.caption|length > 45 %}...{% endif %}</p>
+                <div class="flex items-center gap-2 mt-1">
+                    {% for p in post.platforms %}
+                    <i class="ti {{ platforms[p].icon }} platform-{{ p }} text-xs"></i>
+                    {% endfor %}
+                    <span class="text-xs text-gray-500">{{ post.scheduled_time.strftime("%d.%m %H:%M") }}</span>
+                </div>
+            </div>
+            <div class="badge badge-sm {% if post.status == 'published' %}badge-success{% elif post.status == 'scheduled' %}badge-warning{% elif post.status == 'processing' %}badge-info{% else %}badge-error{% endif %}">
+                {{ post.status }}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+{% elif page == "calendar" %}
+<!-- ==================== CALENDAR ==================== -->
+<div data-aos="fade-up">
+    <h2 class="text-lg font-semibold mb-4"><i class="ti ti-calendar"></i> Post Calendar — May 2026</h2>
+    
+    <div class="grid grid-cols-7 gap-1 text-center text-xs text-gray-500 mb-2">
+        <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+    </div>
+    
+    <div class="grid grid-cols-7 gap-1" id="calendar-grid">
+    </div>
+
+    <div class="mt-6 flex gap-4 justify-center text-xs">
+        <div class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-tiktok inline-block"></span> TikTok</div>
+        <div class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-youtube inline-block"></span> YouTube</div>
+        <div class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-instagram inline-block"></span> Instagram</div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const grid = document.getElementById("calendar-grid");
+    const startDay = 4;
+    const daysInMonth = 31;
+    const today = 4;
+    
+    const postsByDay = {
+        2: ["tiktok"], 3: ["youtube", "instagram"], 4: ["tiktok", "youtube"],
+        5: ["instagram"], 7: ["tiktok", "youtube", "instagram"], 8: ["tiktok"],
+        10: ["youtube"], 12: ["instagram", "tiktok"], 14: ["youtube"],
+        15: ["tiktok", "instagram"], 18: ["youtube", "tiktok"], 20: ["instagram"],
+        22: ["tiktok"], 25: ["youtube", "instagram"], 28: ["tiktok", "youtube"],
+        30: ["instagram"]
+    };
+    
+    for (let i = 0; i < startDay; i++) {
+        grid.innerHTML += '<div class="calendar-day bg-base-100/30 rounded-lg p-1"></div>';
+    }
+    
+    const colorMap = {tiktok: "bg-tiktok", youtube: "bg-youtube", instagram: "bg-instagram"};
+    
+    for (let d = 1; d <= daysInMonth; d++) {
+        const isToday = d === today;
+        let dots = "";
+        if (postsByDay[d]) {
+            dots = '<div class="flex gap-1 mt-1 justify-center flex-wrap">';
+            postsByDay[d].forEach(function(pl) {
+                dots += '<span class="w-2 h-2 rounded-full ' + colorMap[pl] + ' inline-block"></span>';
+            });
+            dots += '</div>';
+        }
+        grid.innerHTML += '<div class="calendar-day bg-base-100 rounded-lg p-2 text-center ' + (isToday ? 'today' : '') + '">' +
+            '<span class="text-sm ' + (isToday ? 'font-bold text-primary' : '') + '">' + d + '</span>' +
+            dots + '</div>';
+    }
+});
+</script>
+
+{% elif page == "analytics" %}
+<!-- ==================== ANALYTICS ==================== -->
+<div data-aos="fade-up">
+    <h2 class="text-lg font-semibold mb-4"><i class="ti ti-chart-bar"></i> Analytics</h2>
+    
+    <div class="grid grid-cols-3 gap-3 mb-6">
+        <div class="stat-card rounded-xl p-3 text-center">
+            <div class="text-2xl font-bold">27</div>
+            <div class="text-xs text-gray-400">Total Posts</div>
+        </div>
+        <div class="stat-card rounded-xl p-3 text-center">
+            <div class="text-2xl font-bold text-success">94%</div>
+            <div class="text-xs text-gray-400">Success Rate</div>
+        </div>
+        <div class="stat-card rounded-xl p-3 text-center">
+            <div class="text-2xl font-bold text-info">14:30</div>
+            <div class="text-xs text-gray-400">Avg Time</div>
+        </div>
+    </div>
+
+    <div class="bg-base-100 rounded-xl p-4 mb-4" data-aos="fade-up" data-aos-delay="100">
+        <h3 class="text-sm font-semibold mb-2">Posts by Platform</h3>
+        <div id="chart-platforms"></div>
+    </div>
+
+    <div class="bg-base-100 rounded-xl p-4 mb-4" data-aos="fade-up" data-aos-delay="200">
+        <h3 class="text-sm font-semibold mb-2">Posts per Day (This Week)</h3>
+        <div id="chart-weekly"></div>
+    </div>
+
+    <div class="bg-base-100 rounded-xl p-4" data-aos="fade-up" data-aos-delay="300">
+        <h3 class="text-sm font-semibold mb-3">Engagement</h3>
+        <div class="space-y-3">
+            <div>
+                <div class="flex justify-between text-sm mb-1"><span>TikTok</span><span class="platform-tiktok">12.4K views</span></div>
+                <progress class="progress progress-info w-full" value="78" max="100"></progress>
+            </div>
+            <div>
+                <div class="flex justify-between text-sm mb-1"><span>YouTube</span><span class="platform-youtube">8.2K views</span></div>
+                <progress class="progress progress-error w-full" value="54" max="100"></progress>
+            </div>
+            <div>
+                <div class="flex justify-between text-sm mb-1"><span>Instagram</span><span class="platform-instagram">15.1K views</span></div>
+                <progress class="progress progress-secondary w-full" value="89" max="100"></progress>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    new ApexCharts(document.querySelector("#chart-platforms"), {
+        chart: { type: "donut", height: 260, background: "transparent" },
+        series: [12, 8, 7],
+        labels: ["TikTok", "YouTube", "Instagram"],
+        colors: ["#00f2ea", "#ff0000", "#e1306c"],
+        legend: { position: "bottom", labels: { colors: "#999" } },
+        stroke: { show: false },
+        dataLabels: { enabled: true, style: { fontSize: "14px" } },
+        plotOptions: { pie: { donut: { size: "55%" } } },
+        theme: { mode: "dark" }
+    }).render();
+    
+    new ApexCharts(document.querySelector("#chart-weekly"), {
+        chart: { type: "bar", height: 220, background: "transparent", toolbar: { show: false } },
+        series: [{ name: "Posts", data: [3, 5, 2, 4, 6, 3, 1] }],
+        xaxis: { categories: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], labels: { style: { colors: "#999" } } },
+        yaxis: { labels: { style: { colors: "#999" } } },
+        colors: ["#6c5ce7"],
+        plotOptions: { bar: { borderRadius: 6, columnWidth: "50%" } },
+        grid: { borderColor: "#333" },
+        theme: { mode: "dark" }
+    }).render();
+});
+</script>
+
+{% endif %}
+
+</div>
+
+<!-- Footer -->
+<div class="text-center py-4 text-xs text-gray-500 mb-16">
+    Built by <span class="font-semibold text-gray-400">DevRoy</span>
+</div>
+
+<!-- Bottom Navigation -->
+<div class="bottom-nav bg-base-100/90 backdrop-blur-lg border-t border-base-200">
+    <div class="flex justify-around items-center py-2 max-w-lg mx-auto">
+        <a href="/" class="nav-item flex flex-col items-center py-1 px-4 {{ 'active' if page == 'dashboard' else 'text-gray-500' }}">
+            <i class="ti ti-layout-dashboard text-xl"></i>
+            <span class="text-xs mt-0.5">Home</span>
+            <div class="nav-dot"></div>
+        </a>
+        <a href="/calendar" class="nav-item flex flex-col items-center py-1 px-4 {{ 'active' if page == 'calendar' else 'text-gray-500' }}">
+            <i class="ti ti-calendar text-xl"></i>
+            <span class="text-xs mt-0.5">Calendar</span>
+            <div class="nav-dot"></div>
+        </a>
+        <a href="/analytics" class="nav-item flex flex-col items-center py-1 px-4 {{ 'active' if page == 'analytics' else 'text-gray-500' }}">
+            <i class="ti ti-chart-pie text-xl"></i>
+            <span class="text-xs mt-0.5">Analytics</span>
+            <div class="nav-dot"></div>
+        </a>
+    </div>
+</div>
+
+<script>
+    AOS.init({ duration: 600, once: true, offset: 30 });
+</script>
+</body>
+</html>
